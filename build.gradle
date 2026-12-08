@@ -5,22 +5,29 @@ plugins {
     id 'jacoco'
     id 'idea'
     id 'com.github.ben-manes.versions' version '0.51.0'
-    id 'io.spring.dependency-management' version '1.1.6'
-    id 'org.springframework.boot' version '3.3.6'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.springframework.boot' version '4.1.3'
     id 'maven-publish'
     id 'uk.gov.hmcts.java' version '0.12.70'
-    id 'net.serenity-bdd.serenity-gradle-plugin' version '4.2.8'
+    id 'net.serenity-bdd.serenity-gradle-plugin' version '5.4.2'
 }
 
 def versions = [
-        junit              : '5.11.3',
-        junitPlatform      : '1.11.3',
-        launchDarklySdk    : '5.2.2',
-        log4j              : '2.24.2',
+        htmlunit           : '5.9.0',
+        htmlunitDriver     : '4.54.0',
+        launchDarklySdk    : '7.20.0',
+        log4j              : '2.26.1',
         logback            : '1.5.19',
         lombok             : '1.18.36',
-        serenity           : '4.2.9'
+        serenity           : '5.4.2',
+        springCloud        : '2025.1.5'
 ]
+
+// Boot 4 BOM manages Groovy 5; Serenity 5.4.x still manages Groovy 4 for Rest Assured.
+ext['groovy.version'] = '4.0.29'
+// Boot 4.1.3 manages Tomcat 11.0.27; override to 11.0.29 for Nov 2026 Tomcat CVE batch.
+// Remove when a Boot maintenance release manages >= 11.0.29.
+ext['tomcat.version'] = '11.0.29'
 
 def jarName = 'rd-commons-lib.jar'
 def gitRepo = "https://github.com/hmcts/rd-commons-lib"
@@ -126,6 +133,44 @@ sourceSets {
     }
 }
 
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+    functionalTestImplementation.extendsFrom testImplementation
+    functionalTestRuntimeOnly.extendsFrom testRuntimeOnly
+    smokeTestImplementation.extendsFrom testImplementation
+    smokeTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+tasks.register('integrationTest', Test) {
+    description = 'Runs integration tests.'
+    group = 'verification'
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    useJUnitPlatform()
+    mustRunAfter test
+}
+
+tasks.register('functional', Test) {
+    description = 'Runs functional tests.'
+    group = 'verification'
+    testClassesDirs = sourceSets.functionalTest.output.classesDirs
+    classpath = sourceSets.functionalTest.runtimeClasspath
+    useJUnitPlatform()
+    mustRunAfter test
+}
+
+tasks.register('smoke', Test) {
+    description = 'Runs smoke tests.'
+    group = 'verification'
+    testClassesDirs = sourceSets.smokeTest.output.classesDirs
+    classpath = sourceSets.smokeTest.runtimeClasspath
+    useJUnitPlatform()
+    mustRunAfter test
+}
+
+check.dependsOn integrationTest
+
 check.dependsOn jacocoTestCoverageVerification
 
 jacocoTestReport {
@@ -146,43 +191,63 @@ repositories {
     }
 }
 
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.cloud:spring-cloud-dependencies:${versions.springCloud}"
+    }
+    dependencies {
+        // Serenity → opencsv pulls 1.9.4; force patched line for CVE-2025-48734.
+        dependency 'commons-beanutils:commons-beanutils:1.11.0'
+        // Serenity 5.4.2 still pins HtmlUnit 4.x (shaded Jetty 9). Force HtmlUnit 5 / Jetty 12.
+        dependency "org.htmlunit:htmlunit:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-websocket-client:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-core-js:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-csp:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-cssparser:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-neko:${versions.htmlunit}"
+        dependency "org.htmlunit:htmlunit-xpath:${versions.htmlunit}"
+        dependency "org.seleniumhq.selenium:htmlunit3-driver:${versions.htmlunitDriver}"
+    }
+}
+
 dependencies {
 
     implementation group: 'ch.qos.logback', name: 'logback-classic', version: versions.logback
     implementation group: 'ch.qos.logback', name: 'logback-core', version: versions.logback
     implementation group: 'com.github.ben-manes.caffeine', name: 'caffeine', version: '3.1.8'
-    implementation group: 'com.github.hmcts', name: 'idam-java-client', version: '3.0.4'
-    implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '5.3.2'
+    implementation group: 'com.github.hmcts', name: 'idam-java-client', version: '4.0.0'
+    implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '6.1.2'
     implementation group: 'com.github.mifmif', name: 'generex', version: '1.0.2'
     implementation group: 'com.google.guava', name: 'guava', version: '33.3.1-jre'
     implementation group: 'com.google.inject', name: 'guice', version: '7.0.0'
     implementation group: 'com.launchdarkly', name: 'launchdarkly-java-server-sdk', version: versions.launchDarklySdk
     implementation group: 'com.warrenstrange', name: 'googleauth', version: '1.5.0'
     implementation group: 'commons-io', name: 'commons-io', version: '2.18.0'
-    implementation group: 'io.github.openfeign', name: 'feign-httpclient', version: '13.5'
-    implementation group: 'jakarta.validation', name: 'jakarta.validation-api', version: '3.1.0'
+    implementation group: 'io.github.openfeign', name: 'feign-httpclient'
+    implementation group: 'jakarta.validation', name: 'jakarta.validation-api'
     implementation group: 'net.serenity-bdd', name: 'serenity-core', version: versions.serenity
     implementation group: 'net.serenity-bdd', name: 'serenity-rest-assured', version: versions.serenity
     implementation group: 'net.serenity-bdd', name: 'serenity-spring', version: versions.serenity
     implementation group: 'org.apache.commons', name: 'commons-compress', version: '1.27.1'
-    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.17.0'
-    implementation group: 'org.apache.httpcomponents.client5', name: 'httpclient5', version: '5.4.1'
+    implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.18.0'
+    implementation group: 'org.apache.httpcomponents.client5', name: 'httpclient5', version: '5.6.5'
     implementation group: 'org.apache.logging.log4j', name: 'log4j-api', version: versions.log4j
     implementation group: 'org.apache.logging.log4j', name: 'log4j-core', version: versions.log4j
     implementation group: 'org.apache.logging.log4j', name: 'log4j-to-slf4j', version: versions.log4j
     implementation group: 'org.apache.logging.log4j', name: 'log4j', version: versions.log4j
     implementation group: 'org.apache.poi', name: 'poi-ooxml', version: '4.1.2'
-    implementation group: 'org.assertj', name: 'assertj-core', version: '3.26.3'
-    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-api', version: versions.junit
-    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-engine', version: versions.junit
-    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-params', version: versions.junit
-    implementation group: 'org.junit.platform', name: 'junit-platform-commons', version: versions.junitPlatform
-    implementation group: 'org.junit.platform', name: 'junit-platform-engine', version: versions.junitPlatform
+    implementation group: 'org.assertj', name: 'assertj-core'
+    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-api'
+    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-engine'
+    implementation group: 'org.junit.jupiter', name: 'junit-jupiter-params'
+    implementation group: 'org.junit.platform', name: 'junit-platform-commons'
+    implementation group: 'org.junit.platform', name: 'junit-platform-engine'
     implementation group: 'org.springframework.boot', name: 'spring-boot-starter-data-jpa'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-json'
-    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-web'
-    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-bootstrap', version: '4.1.5'
-    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-openfeign', version: '4.1.4'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-jackson'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-validation'
+    implementation group: 'org.springframework.boot', name: 'spring-boot-starter-webmvc'
+    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-bootstrap'
+    implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-openfeign'
 
     compileOnly group: 'org.projectlombok', name: 'lombok', version: versions.lombok
     annotationProcessor group: 'org.projectlombok', name: 'lombok', version: versions.lombok
@@ -197,12 +262,11 @@ dependencies {
 
     testImplementation group: 'org.mockito', name: 'mockito-core', version: '5.14.2'
     testImplementation group: 'org.mockito', name: 'mockito-inline', version: '5.2.0'
+    testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-jackson-test'
     testImplementation group: 'org.springframework.boot', name: 'spring-boot-starter-test'
 
-    testImplementation 'com.github.hmcts:fortify-client:1.4.5:all'
+    testImplementation 'com.github.hmcts:fortify-client:1.4.10:all'
 
-    functionalTestImplementation sourceSets.main.runtimeClasspath
-    functionalTestImplementation sourceSets.test.runtimeClasspath
 }
 
 dependencyCheck {
