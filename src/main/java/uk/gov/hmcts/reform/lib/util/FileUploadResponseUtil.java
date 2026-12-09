@@ -8,7 +8,6 @@ import java.util.StringJoiner;
 
 import static java.lang.String.format;
 import static java.util.stream.Collectors.groupingBy;
-import static org.hibernate.internal.util.collections.CollectionHelper.isNotEmpty;
 import static uk.gov.hmcts.reform.lib.util.ExcelAdapterConstants.AND;
 import static uk.gov.hmcts.reform.lib.util.ExcelAdapterConstants.RECORDS_FAILED;
 import static uk.gov.hmcts.reform.lib.util.ExcelAdapterConstants.RECORDS_UPLOADED;
@@ -34,7 +33,7 @@ public class FileUploadResponseUtil {
         var fileUploadResponseBuilder =
             CommonFileUploadResponse.builder();
 
-        if (isNotEmpty(exceptionLrdList)) {
+        if (exceptionLrdList != null && !exceptionLrdList.isEmpty()) {
 
             Map<String, List<CommonExceptionEntity>> failedRecords = exceptionLrdList.stream()
                 .collect(groupingBy(CommonExceptionEntity::getExcelRowId));

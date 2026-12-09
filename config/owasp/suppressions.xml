@@ -1,14 +1,49 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
-    <suppress>
+    <!--
+      Authorized Boot 4 migration suppressions (2026-12-08).
+      Cleared by upgrades: Tomcat 11.0.29, LaunchDarkly 7.20.0, Serenity/HtmlUnit 5.9.0
+      (htmlunit-websocket-client uses Jetty 12; Jetty 9 CVEs gone).
+      Review/remove by until date.
+    -->
+
+    <!-- Direct: Apache POI 4.1.2 — upgrade to 5.4.0+ needs Excel regression in consumers. -->
+    <suppress until="2027-06-08">
         <notes><![CDATA[
-   file name: spring-security-**.jar
-   ]]></notes>
-        <filePath regex="true">.*\**</filePath>
-        <cve>CVE-2018-1258</cve>
-    </suppress>
-    <suppress until="2022-09-24">
-        <packageUrl regex="true">^pkg:maven/org\.apache\.poi.*$</packageUrl>
+        poi / poi-ooxml 4.1.2. Fixed in poi-ooxml 5.4.0+. Held pending Excel API regression.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.poi/poi.*@4\.1\.2$</packageUrl>
         <cve>CVE-2022-26336</cve>
+        <cve>CVE-2025-31672</cve>
+    </suppress>
+
+    <!-- Serenity BDD CPE noise: CVE-2024-26318 is not a Serenity BDD advisory match. -->
+    <suppress until="2027-06-08">
+        <notes><![CDATA[
+        net.serenity-bdd:*@5.4.2 flagged for CVE-2024-26318 via broad "serenity" CPE.
+        No Serenity BDD fix line; retain until NVD CPE mapping improves or Serenity supersedes.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/net\.serenity-bdd/serenity-.*@5\.4\.2$</packageUrl>
+        <cve>CVE-2024-26318</cve>
+    </suppress>
+
+    <!-- OpenTelemetry Java CPE false positive for a JavaScript CVE. -->
+    <suppress until="2027-06-08">
+        <notes><![CDATA[
+        CVE-2026-54285 affects OpenTelemetry JS (@opentelemetry/core < 2.8.0; CPE node.js).
+        Java io.opentelemetry:*:1.62.0 is a false positive; Java baggage fix already shipped in 1.62.0.
+        Transitive via Serenity → Selenium.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-.*@1\.62\.0$</packageUrl>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
+
+    <!-- Kotlin via Serenity/Selenium test stack. -->
+    <suppress until="2027-06-08">
+        <notes><![CDATA[
+        kotlin-stdlib 2.3.21 via Serenity/Selenium. No Kotlin sources in this library.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-stdlib@2\.3\.21$</packageUrl>
+        <cve>CVE-2026-53914</cve>
     </suppress>
 </suppressions>
